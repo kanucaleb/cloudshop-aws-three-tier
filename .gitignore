@@ -1,29 +1,80 @@
-# Terraform working directory
-**/.terraform/*
+﻿# Terraform local directories
+.terraform/
 
-# Terraform state files
+# Terraform state and backups
 *.tfstate
 *.tfstate.*
+*.backup
+
+# Terraform variable files
+*.tfvars
+*.tfvars.json
+
+# Allow example variable files
+!terraform.tfvars.example
+
+# Terraform execution plans
+*.tfplan
 
 # Terraform crash logs
 crash.log
 crash.*.log
 
-# Terraform variable files containing secrets
-*.tfvars
-*.tfvars.json
-
-# Terraform override files
+# Terraform local overrides
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Local environment files
+# Environment variables
 .env
 .env.*
+!.env.example
+*.env
 
-# Terraform state backups
+# Node.js dependencies
+node_modules/
+
+# Application build outputs
+build/
+dist/
+coverage/
+
+# Python generated files
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Credentials and private keys
+*.pem
+*.key
+*.pfx
+*.p12
+.aws/
+.ssh/
+credentials
+
+# Deployment archives
+*.zip
+
+# Temporary files and backups
+*.bak
+*.tmp
+*.log
+
+# Local diagnostic and test outputs
+ec2-console-log.json
+ec2-console-log.txt
+capacity-metrics.json
+web-capacity-metrics.json
+test-transaction.json
+ha-test-results.txt
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+terraform-state-*.json
 terraform-state-backup.json
-*.tfstate.backup
-*.tfplan

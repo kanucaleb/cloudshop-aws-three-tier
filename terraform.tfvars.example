@@ -1,0 +1,5 @@
+# Email address for CloudWatch monitoring notifications.
+monitoring_email = "your-email@example.com"
+
+# Replace with your trusted public IPv4 address in CIDR notation.
+public_access_cidr = "203.0.113.10/32"

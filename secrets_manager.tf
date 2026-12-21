@@ -1,24 +1,16 @@
+resource "aws_secretsmanager_secret" "app_database" {
+  name        = "cloudshop-tf-app-database-credentials"
+  description = "Restricted database credentials for CloudShop application"
 
-# ==========================================
-# CloudShop - Existing Secrets Manager Secret
-# ==========================================
-
-resource "aws_secretsmanager_secret" "cloudshop_database_managed" {
-  name = "cloudshop/database/credentials"
-
-  description = null
-
-  force_overwrite_replica_secret = false
-  recovery_window_in_days        = 30
-
-  tags = {}
+  recovery_window_in_days = 30
 
   lifecycle {
     prevent_destroy = true
+  }
 
-    ignore_changes = [
-      force_overwrite_replica_secret,
-      recovery_window_in_days
-    ]
+  tags = {
+    Name    = "cloudshop-tf-app-database-credentials"
+    Project = "CloudShop"
+    Tier    = "Application"
   }
 }

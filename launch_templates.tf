@@ -1,51 +1,99 @@
+data "aws_ssm_parameter" "al2023_ami" {
+  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
+}
 
 # ==========================================
-# CloudShop - Managed Launch Templates
+# Web Tier Launch Template
 # ==========================================
 
-resource "aws_launch_template" "cloudshop_web_managed" {
-  name = "cloudshop-web-lt"
-
-  image_id      = "ami-0ce9307df37a60a62"
-  instance_type = "t4g.micro"
-
-  vpc_security_group_ids = [
-    aws_security_group.cloudshop_managed["web"].id
-  ]
+resource "aws_launch_template" "web" {
+  name_prefix   = "cloudshop-tf-web-"
+  image_id      = "ami-08068e827c0359f65"
+  instance_type = "t3.micro"
+  user_data     = base64encode(file("${path.module}/bootstrap/web-user-data.sh"))
 
   iam_instance_profile {
-    arn = "arn:aws:iam::899535647482:instance-profile/cloudshop-ec2-ssm-role"
+    name = aws_iam_instance_profile.web.name
+  }
+
+  vpc_security_group_ids = [
+    aws_security_group.web.id
+  ]
+
+  monitoring {
+    enabled = true
+  }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+    http_protocol_ipv6          = "disabled"
+    instance_metadata_tags      = "disabled"
   }
 
   tag_specifications {
-    resource_type = "volume"
+    resource_type = "instance"
 
     tags = {
-      Name    = "cloudshop-web-ebs"
-      Project = "CloudShop"
+      Name = "cloudshop-terraform-web"
+      Tier = "Web"
     }
   }
 
-  lifecycle {
-    prevent_destroy = true
+  tags = {
+    Name = "cloudshop-terraform-web-template"
   }
 }
 
-resource "aws_launch_template" "cloudshop_app_managed" {
-  name = "cloudshop-app-lt"
+# ==========================================
+# Application Tier Launch Template
+# ==========================================
 
-  image_id      = "ami-0104fff6b271d15bf"
-  instance_type = "t4g.micro"
+resource "aws_launch_template" "app" {
+  name_prefix   = "cloudshop-tf-app-"
+  image_id      = "ami-0b2ebc460c8aa1252"
+  instance_type = "t3.micro"
 
-  vpc_security_group_ids = [
-    aws_security_group.cloudshop_managed["app"].id
-  ]
+  user_data = base64encode(templatefile(
+    "${path.module}/bootstrap/app-user-data.sh",
+    {
+      db_host       = aws_rds_cluster.cloudshop_aurora.endpoint
+      db_name       = aws_rds_cluster.cloudshop_aurora.database_name
+      db_secret_arn = aws_secretsmanager_secret.app_database.arn
+    }
+  ))
 
   iam_instance_profile {
-    arn = data.aws_iam_instance_profile.cloudshop_app.arn
+    name = aws_iam_instance_profile.app.name
   }
 
-  lifecycle {
-    prevent_destroy = true
+  vpc_security_group_ids = [
+    aws_security_group.app.id
+  ]
+
+  monitoring {
+    enabled = true
+  }
+
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+    http_protocol_ipv6          = "disabled"
+    instance_metadata_tags      = "disabled"
+  }
+
+  tag_specifications {
+    resource_type = "instance"
+
+    tags = {
+      Name = "cloudshop-terraform-app"
+      Tier = "Application"
+    }
+  }
+
+  tags = {
+    Name = "cloudshop-terraform-app-template"
   }
 }

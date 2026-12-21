@@ -1,0 +1,159 @@
+# CloudShop Continuous Integration Pipeline
+# Validates infrastructure and application source code.
+# Does not deploy AWS resources.
+
+name: CloudShop CI
+
+# ==========================================
+# Workflow triggers
+# ==========================================
+
+on:
+  push:
+    branches:
+      - main
+      - portfolio-finalisation
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+# ==========================================
+# Workflow permissions
+# ==========================================
+
+permissions:
+  contents: read
+
+# ==========================================
+# Independent CI jobs
+# ==========================================
+
+jobs:
+
+  # ========================================
+  # JOB 1: Main Terraform configuration
+  # ========================================
+
+  terraform-main:
+    name: Main Terraform Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.6"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -diff
+
+      - name: Initialise Terraform providers
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate Terraform configuration
+        run: terraform validate
+
+
+  # ========================================
+  # JOB 2: Persistent Terraform configuration
+  # ========================================
+
+  terraform-persistent:
+    name: Persistent Terraform Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: persistent
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.6"
+
+      - name: Check Terraform formatting
+        run: terraform fmt -check -diff
+
+      - name: Initialise Terraform providers
+        run: terraform init -backend=false -input=false -lockfile=readonly
+
+      - name: Validate Terraform configuration
+        run: terraform validate
+
+
+  # ========================================
+  # JOB 3: Backend application tests
+  # ========================================
+
+  backend-tests:
+    name: Backend Automated Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: application/app-tier
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: application/app-tier/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Execute backend tests
+        run: npm test
+
+
+  # ========================================
+  # JOB 4: Frontend production build
+  # ========================================
+
+  frontend-build:
+    name: Frontend Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: application/web-tier
+
+    steps:
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: application/web-tier/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend application
+        run: npm run build

@@ -1,104 +1,153 @@
-
 # ==========================================
-# CloudShop - Existing Auto Scaling Groups
+# Web Tier Auto Scaling Group
 # ==========================================
 
-# ------------------------------------------
-# APP TIER AUTO SCALING GROUP
-# ------------------------------------------
+resource "aws_autoscaling_group" "web" {
+  name = "cloudshop-tf-web-asg"
 
-resource "aws_autoscaling_group" "cloudshop_app_managed" {
-  name             = "cloudshop-app-asg"
-  min_size         = 0
+  min_size         = 1
   max_size         = 2
-  desired_capacity = 0
+  desired_capacity = 1
 
-  vpc_zone_identifier = [
-    aws_subnet.cloudshop_managed["app_1"].id,
-    aws_subnet.cloudshop_managed["app_2"].id
+  default_instance_warmup = 300
+
+  metrics_granularity = "1Minute"
+
+  enabled_metrics = [
+    "GroupMinSize",
+    "GroupMaxSize",
+    "GroupDesiredCapacity",
+    "GroupInServiceInstances",
+    "GroupPendingInstances",
+    "GroupTerminatingInstances",
+    "GroupTotalInstances"
   ]
 
+  vpc_zone_identifier = [
+    aws_subnet.cloudshop_subnets["web_1"].id,
+    aws_subnet.cloudshop_subnets["web_2"].id
+  ]
+
+  target_group_arns = [
+    aws_lb_target_group.web.arn
+  ]
+
+  health_check_type         = "ELB"
+  health_check_grace_period = 300
+
   launch_template {
-    id      = aws_launch_template.cloudshop_app_managed.id
+    id      = aws_launch_template.web.id
     version = "$Latest"
   }
 
-  health_check_type         = "ELB"
-  health_check_grace_period = 300
-
-  target_group_arns = [
-    "arn:aws:elasticloadbalancing:eu-west-2:899535647482:targetgroup/cloudshop-app-tg/a1f14ce8ec8a09a6"
+  depends_on = [
+    aws_route53_record.app
   ]
 
-  instance_maintenance_policy {
-    min_healthy_percentage = 100
-    max_healthy_percentage = 200
+  lifecycle {
+    ignore_changes = [desired_capacity]
   }
 
   tag {
     key                 = "Name"
-    value               = "cloudshop-app-asg-ec2"
+    value               = "cloudshop-terraform-web-asg"
     propagate_at_launch = true
-  }
-
-  lifecycle {
-    prevent_destroy = true
-
-    ignore_changes = [
-      force_delete,
-      force_delete_warm_pool,
-      ignore_failed_scaling_activities,
-      wait_for_capacity_timeout
-    ]
   }
 }
 
-# ------------------------------------------
-# WEB TIER AUTO SCALING GROUP
-# ------------------------------------------
+# ==========================================
+# Application Tier Auto Scaling Group
+# ==========================================
 
-resource "aws_autoscaling_group" "cloudshop_web_managed" {
-  name             = "cloudshop-web-asg"
-  min_size         = 0
+resource "aws_autoscaling_group" "app" {
+  name = "cloudshop-tf-app-asg"
+
+  min_size         = 1
   max_size         = 2
-  desired_capacity = 0
+  desired_capacity = 1
 
-  vpc_zone_identifier = [
-    aws_subnet.cloudshop_managed["web_1"].id,
-    aws_subnet.cloudshop_managed["web_2"].id
+  default_instance_warmup = 300
+
+  metrics_granularity = "1Minute"
+
+  enabled_metrics = [
+    "GroupMinSize",
+    "GroupMaxSize",
+    "GroupDesiredCapacity",
+    "GroupInServiceInstances",
+    "GroupPendingInstances",
+    "GroupTerminatingInstances",
+    "GroupTotalInstances"
   ]
 
-  launch_template {
-    id      = aws_launch_template.cloudshop_web_managed.id
-    version = "$Default"
-  }
+  vpc_zone_identifier = [
+    aws_subnet.cloudshop_subnets["app_1"].id,
+    aws_subnet.cloudshop_subnets["app_2"].id
+  ]
+
+  target_group_arns = [
+    aws_lb_target_group.app.arn
+  ]
 
   health_check_type         = "ELB"
   health_check_grace_period = 300
 
-  target_group_arns = [
-    "arn:aws:elasticloadbalancing:eu-west-2:899535647482:targetgroup/cloudshop-web-tg/cc63fbd2c50f1e5c"
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = "$Latest"
+  }
+
+  depends_on = [
+    aws_rds_cluster_instance.cloudshop_aurora_writer,
+    aws_vpc_endpoint.secrets_manager,
+    aws_iam_role_policy.app_database_secret
   ]
 
-  instance_maintenance_policy {
-    min_healthy_percentage = 100
-    max_healthy_percentage = 200
+  lifecycle {
+    ignore_changes = [desired_capacity]
   }
 
   tag {
     key                 = "Name"
-    value               = "cloudshop-web-asg-ec2"
+    value               = "cloudshop-terraform-app-asg"
     propagate_at_launch = true
   }
+}
 
-  lifecycle {
-    prevent_destroy = true
+# ==========================================
+# Web Tier Target Tracking Scaling Policy
+# ==========================================
 
-    ignore_changes = [
-      force_delete,
-      force_delete_warm_pool,
-      ignore_failed_scaling_activities,
-      wait_for_capacity_timeout
-    ]
+resource "aws_autoscaling_policy" "web_cpu" {
+  name                   = "cloudshop-tf-web-cpu-scaling"
+  autoscaling_group_name = aws_autoscaling_group.web.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value     = 50
+    disable_scale_in = false
+  }
+}
+
+# ==========================================
+# Application Tier Target Tracking Scaling Policy
+# ==========================================
+
+resource "aws_autoscaling_policy" "app_cpu" {
+  name                   = "cloudshop-tf-app-cpu-scaling"
+  autoscaling_group_name = aws_autoscaling_group.app.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value     = 50
+    disable_scale_in = false
   }
 }

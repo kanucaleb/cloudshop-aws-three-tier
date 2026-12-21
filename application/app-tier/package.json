@@ -1,0 +1,27 @@
+{
+  "name": "aws-3tier-app-layer",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "node index.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/awsshivs/ab3-web-app-backend.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/awsshivs/ab3-web-app-backend/issues"
+  },
+  "homepage": "https://github.com/awsshivs/ab3-web-app-backend#readme",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.1168.0",
+    "cors": "^2.8.6",
+    "express": "^4.22.3",
+    "mysql2": "^3.24.6"
+  }
+}

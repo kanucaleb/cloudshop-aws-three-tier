@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.16.0"
 
   required_providers {
     aws = {
@@ -11,4 +11,12 @@ terraform {
 
 provider "aws" {
   region = "eu-west-2"
+
+  default_tags {
+    tags = {
+      Project     = "CloudShop-Terraform"
+      Environment = "Development"
+      ManagedBy   = "Terraform"
+    }
+  }
 }
